@@ -140,7 +140,7 @@ const ProjectDetail = () => {
 
                 {/* Tech stack */}
                 <div className="border-4 border-black bg-bg p-6 shadow-press-sm">
-                  <p className="font-sans font-bold text-[9px] md:text-[11px] uppercase tracking-widest text-muted mb-4">Tech Stack</p>
+                  <p className="font-sans font-bold text-[9px] md:text-[11px] uppercase tracking-widest mb-4">Tech Stack</p>
                   <div className="flex flex-wrap gap-2">
                     {project.tech.map((t, i) => (
                       <span
@@ -238,7 +238,7 @@ const ProjectDetail = () => {
               >
                 <span className="font-sans font-black text-2xl group-hover:-translate-x-1 transition-transform duration-200">←</span>
                 <div>
-                  <p className="font-sans font-bold text-[9px] uppercase tracking-widest text-muted mb-1">Previous</p>
+                  <p className="font-sans font-bold text-[9px] uppercase tracking-widest mb-1">Previous</p>
                   <p
                     className="group-hover:text-bauhaus-red transition-colors duration-200"
                     style={{ fontFamily: "'DM Serif Display', Georgia, serif", fontSize: "1.4rem", lineHeight: 1, letterSpacing: "-0.02em" }}
@@ -253,7 +253,7 @@ const ProjectDetail = () => {
                 className="group flex items-center justify-end gap-5 bg-bg border-4 border-black p-7 shadow-press-md card-lift text-right"
               >
                 <div>
-                  <p className="font-sans font-bold text-[9px] uppercase tracking-widest text-muted mb-1">Next</p>
+                  <p className="font-sans font-bold text-[9px] uppercase tracking-widest  mb-1">Next</p>
                   <p
                     className="group-hover:text-bauhaus-blue transition-colors duration-200"
                     style={{ fontFamily: "'DM Serif Display', Georgia, serif", fontSize: "1.4rem", lineHeight: 1, letterSpacing: "-0.02em" }}
