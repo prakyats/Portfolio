@@ -27,9 +27,9 @@ const Hero = () => {
           </h1>
 
           <p className="font-display font-bold text-xl md:text-3xl uppercase tracking-tighter leading-[1.1] mb-3 max-w-2xl">
-            I BUILD SYSTEMS{" "}
-            <span className="italic text-bauhaus-blue">THAT ACTUALLY WORK</span>,
-            NOT JUST INTERFACES.
+            I BUILD {" "}
+            <span className="italic text-bauhaus-blue"> PRACTICAL SOFTWARE </span>,
+            NOT JUST INTERFACES. 
           </p>
 
           {/* One-line context — tells visitors exactly who this is */}

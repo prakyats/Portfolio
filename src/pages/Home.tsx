@@ -41,7 +41,7 @@ const Home = () => (
           <span className="font-sans font-black text-sm uppercase tracking-[-0.02em]">Prakyat Shetty</span>
         </div>
         <p className="font-sans text-[11px] text-white/40 uppercase tracking-widest">
-          Built with React · TypeScript · Framer Motion · 2026
+          Made with ❤️ by Prakyat Shetty
         </p>
         <div className="flex gap-5 font-sans font-bold text-[11px] uppercase tracking-widest text-white/40">
           <a href="https://github.com/prakyats"       target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">GitHub</a>

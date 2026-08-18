@@ -46,7 +46,7 @@ const Projects = () => {
               Available for Internships
             </h3>
             <p className="font-display font-bold text-sm text-black/60 uppercase tracking-tight">
-              Open to full-stack and backend roles — let's build something real.
+              Open to software development, full-stack, and frontend roles.
             </p>
           </div>
           <a
