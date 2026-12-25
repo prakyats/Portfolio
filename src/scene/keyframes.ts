@@ -32,6 +32,16 @@ const ROAD_Z = -283;
 export const roadAt = (x: number) =>
   new Vector3(x, 17 + 1.6 * Math.cos(x * 0.03), ROAD_Z - 9 * Math.cos(x * 0.022));
 
+/**
+ * How the still images are framed and timed. The live scene opens on exactly
+ * the same picture, so nothing jumps when it takes over.
+ */
+export const STILL_TIME = 12.4;
+export const STILL_SHAPE = {
+  wide: { width: 1920, height: 1080 },
+  tall: { width: 900, height: 1800 },
+};
+
 /** One keyframe for each section of the home page, in the same order. */
 const input: KeyframeInput[] = [
   // Prakyat Shetty: blue hour

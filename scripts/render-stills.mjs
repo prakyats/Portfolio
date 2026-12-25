@@ -4,15 +4,10 @@ import { chromium } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "vite";
 
-const TIME = 12.4;
-const shapes = [
-  { name: "wide", width: 1920, height: 1200 },
-  { name: "tall", width: 900, height: 1800 },
-];
-
 const server = await createServer({ server: { host: "127.0.0.1", port: 8099 }, logLevel: "error" });
 await server.listen();
 const { stops } = await server.ssrLoadModule("/src/data/stops.ts");
+const { STILL_SHAPE, STILL_TIME } = await server.ssrLoadModule("/src/scene/keyframes.ts");
 const url = "http://127.0.0.1:8099/";
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || undefined,
@@ -23,9 +18,9 @@ mkdirSync("public/social", { recursive: true });
 
 try {
   await Promise.all(
-    shapes.map(async ({ name, width, height }) => {
+    Object.entries(STILL_SHAPE).map(async ([name, { width, height }]) => {
       const page = await browser.newPage({ viewport: { width, height } });
-      await page.goto(url);
+      await page.goto(`${url}?scene=on`);
       await page.waitForFunction(() => "journey" in window, null, { timeout: 60_000 });
       for (const [index, stop] of stops.entries()) {
         const data = await page.evaluate(
@@ -35,7 +30,7 @@ try {
             window.journey.drawFrame(at, time);
             return document.querySelector(".backdrop canvas").toDataURL("image/webp", 0.82);
           },
-          [index, TIME],
+          [index, STILL_TIME],
         );
         writeFileSync(`public/stills/${stop.id}-${name}.webp`, Buffer.from(data.split(",")[1], "base64"));
       }

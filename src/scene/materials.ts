@@ -12,6 +12,8 @@ export const atmosphere = {
   uMist: { value: 0.6 },
   uStars: { value: 1 },
   uBoat: { value: new THREE.Vector3() },
+  /** 1 in the main view, 0 in the reflection, where fine relief cannot be seen. */
+  uDetail: { value: 1 },
 };
 
 export const NOISE_GLSL = /* glsl */ `
@@ -26,7 +28,7 @@ float fbm(vec3 p){return noise3(p)*.5+noise3(p*2.03)*.27+noise3(p*4.1)*.15+noise
 
 /** Distance haze that warms toward the sun, plus mist lying on the water. */
 export const HAZE_GLSL = /* glsl */ `
-uniform vec3 uHaze,uSunColor,uSunDirection;uniform float uDensity,uGlow,uMist,uTime;
+uniform vec3 uHaze,uSunColor,uSunDirection;uniform float uDensity,uGlow,uMist,uTime,uDetail;
 vec3 applyHaze(vec3 color,vec3 world){
   vec3 view=world-cameraPosition;float d=length(view);
   float toSun=pow(max(dot(view/d,uSunDirection),0.),7.);
@@ -43,7 +45,7 @@ type Surface = "plain" | "stone" | "land";
 
 const SURFACE_COLOR: Record<Exclude<Surface, "plain">, string> = {
   stone: /* glsl */ `
-    float patches=fbm(vWorld*.42),streaks=fbm(vWorld*vec3(2.4,.16,2.4)+7.);
+    float patches=fbm(vWorld*.42),streaks=noise3(vWorld*vec3(2.4,.16,2.4)+7.)*.64+noise3(vWorld*vec3(5.2,.34,5.2)+7.)*.36;
     diffuseColor.rgb*=.5+.95*patches;
     diffuseColor.rgb*=mix(1.,.55,smoothstep(.5,.72,streaks));
     float seam=abs(fract(vWorld.y/2.6)-.5)*2.6;
@@ -55,7 +57,7 @@ const SURFACE_COLOR: Record<Exclude<Surface, "plain">, string> = {
 };
 
 const surfaceRelief = (scale: string, depth: string) => /* glsl */ `
-  {
+  if(uDetail>.5){
     float relief=fbm(vWorld*${scale})*${depth};
     vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition);
     vec3 r1=cross(py,normal),r2=cross(normal,px);float det=dot(px,r1);
@@ -93,11 +95,9 @@ function inValley<T extends THREE.Material>(material: T, surface: Surface = "pla
   return material;
 }
 
-export const stoneMaterial = () =>
-  inValley(new THREE.MeshStandardMaterial({ color: "#a7a39b", roughness: 0.88 }), "stone");
+export const stoneMaterial = () => inValley(new THREE.MeshLambertMaterial({ color: "#a7a39b" }), "stone");
 
-export const landMaterial = () =>
-  inValley(new THREE.MeshStandardMaterial({ color: "#6b7169", roughness: 1 }), "land");
+export const landMaterial = () => inValley(new THREE.MeshLambertMaterial({ color: "#6b7169" }), "land");
 
 export const matte = (color: string, roughness = 0.7, side: THREE.Side = THREE.FrontSide) =>
   inValley(new THREE.MeshStandardMaterial({ color, roughness, side }));
@@ -148,37 +148,33 @@ export const waterShader = {
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;varying vec4 vReflect;varying vec3 vWorld;uniform vec3 uBoat,uZenith;
     ${NOISE_GLSL}${HAZE_GLSL}
-    float ripples(vec2 p){
-      return noise3(vec3(p*vec2(.5,.9),uTime*.35))*.6
-        +noise3(vec3(p*vec2(1.7,2.6)+4.,uTime*.6))*.28
-        +noise3(vec3(p*5.1,uTime*.9))*.1;
+    // The slope of noise3 in x and y, worked out in one go.
+    vec2 noiseSlope(vec3 x){
+      vec3 i=floor(x),f=fract(x);vec2 d=6.*f.xy*(1.-f.xy);f=f*f*(3.-2.*f);
+      vec4 near=vec4(hash3(i),hash3(i+vec3(1,0,0)),hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)));
+      vec4 next=vec4(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)));
+      vec4 v=mix(near,next,f.z);
+      return d*vec2(mix(v.y-v.x,v.w-v.z,f.y),mix(v.z-v.x,v.w-v.y,f.x));
+    }
+    // Small ripples fade with distance, where they would only shimmer.
+    vec2 ripples(vec2 p,float d){
+      vec2 slope=noiseSlope(vec3(p*vec2(.5,.9),uTime*.35))*vec2(.5,.9)*.6;
+      slope+=noiseSlope(vec3(p*vec2(1.7,2.6)+4.,uTime*.6))*vec2(1.7,2.6)*.28/(1.+d*.012);
+      if(d<90.)slope+=noiseSlope(vec3(p*5.1,uTime*.9))*.51*(1.-d/90.);
+      return slope;
     }
     void main(){
       vec3 view=cameraPosition-vWorld;float d=length(view);view/=d;
-      vec2 p=vWorld.xz;float e=.12+d*.004;float h=ripples(p);
-      vec2 slope=vec2(ripples(p+vec2(e,0))-h,ripples(p+vec2(0,e))-h)/e;
+      vec2 p=vWorld.xz;vec2 slope=ripples(p,d);
       vec2 b=p-uBoat.xz;float behind=clamp(b.y,-1.,90.),side=abs(b.x);
       float wake=exp(-pow((side-behind*.3-.5)*1.5,2.))*step(0.,behind)*exp(-behind*.075);
       slope+=vec2(sign(b.x),.4)*wake*.9*sin((side-behind*.3)*5.);
       slope*=1./(1.+d*.011);
-      vec2 uv=vReflect.xy/vReflect.w+vec2(slope.x*.022,slope.y*.062-.004*fbm(vec3(p*vec2(.05,.3),uTime*.2)));
+      vec2 uv=vReflect.xy/vReflect.w+vec2(slope.x*.022,slope.y*.062-.004*noise3(vec3(p*vec2(.05,.3),uTime*.2)));
       vec3 reflection=texture2D(tDiffuse,uv).rgb*.86;
       float fresnel=.24+.76*pow(1.-max(view.y,0.),3.2);
       vec3 deep=uZenith*.3+uHaze*.03;
       vec3 color=mix(deep,reflection,fresnel)+uHaze*wake*.12;
       gl_FragColor=vec4(applyHaze(color,vec3(vWorld.x,3.,vWorld.z)),1.);
-    }`,
-};
-
-export const filmShader = {
-  uniforms: { tDiffuse: { value: null }, uSeed: { value: 0 } },
-  vertexShader: "varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse;uniform float uSeed;varying vec2 vUv;
-    float grain(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23))+uSeed)*43758.5);}
-    void main(){
-      vec3 color=texture2D(tDiffuse,vUv).rgb;vec2 q=vUv-.5;
-      color*=1.-dot(q,q)*.62;color+=(grain(vUv*900.)-.5)*.026;
-      gl_FragColor=vec4(color,1.);
     }`,
 };

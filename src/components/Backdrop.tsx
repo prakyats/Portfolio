@@ -11,6 +11,8 @@ interface BackdropProps {
 
 type Mode = "loading" | "live" | "stills";
 
+/** Add ?scene=on to the address to keep the scene running on a slow machine. */
+const alwaysOn = () => new URLSearchParams(window.location.search).get("scene") === "on";
 const prefersStillness = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
@@ -40,6 +42,7 @@ const Backdrop = ({ getProgress, current }: BackdropProps) => {
         journey = createJourney({
           container: container.current!,
           getProgress,
+          alwaysOn: alwaysOn(),
           onReady: () => {
             setPoster(Math.round(getProgress()));
             setMode("live");

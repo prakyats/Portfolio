@@ -48,7 +48,7 @@ function createHills(scene: THREE.Scene) {
     points.setY(i, -7 + rise * (16 + 112 * Math.pow(r, 1.7)) * beforeSea + smoothstep(26, 44, fromRiver) * 7.5 * r * beforeSea);
   }
   geometry.computeVertexNormals();
-  addMesh(scene, geometry, landMaterial());
+  addMesh(scene, geometry, landMaterial()).castShadow = false;
 }
 
 function createWater(scene: THREE.Scene, resolution: number) {
@@ -66,7 +66,9 @@ function createWater(scene: THREE.Scene, resolution: number) {
     // mirrored view, so the shift must too, or one side of the water has nothing to reflect.
     const projection = args[2].projectionMatrix.elements;
     projection[8] *= -1;
+    atmosphere.uDetail.value = 0;
     reflect.apply(water, args);
+    atmosphere.uDetail.value = 1;
     projection[8] *= -1;
   };
   water.rotation.x = -Math.PI / 2;
@@ -142,6 +144,7 @@ function createBirds(scene: THREE.Scene) {
 export function createLandscape(scene: THREE.Scene, reflectionSize: number) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 48, 32), skyMaterial());
   sky.frustumCulled = false;
+  sky.renderOrder = 1; // after everything solid, so hidden sky is never shaded
   scene.add(sky);
   createHills(scene);
   const water = createWater(scene, reflectionSize);

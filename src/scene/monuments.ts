@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { CHART, roadAt, TOWER, VAULT } from "./keyframes";
 import { glowing, matte, stoneMaterial } from "./materials";
 import { clamp, createRandom, lerp, riverX, smoothstep } from "./math";
-import { addMesh, paintTexture, profile } from "./mesh";
+import { addMesh, mergeMeshes, paintTexture, profile } from "./mesh";
 
 const random = createRandom(4201);
 
@@ -311,5 +311,7 @@ function createChart(scene: THREE.Scene, stone: THREE.Material): Monument {
 
 export function createMonuments(scene: THREE.Scene): Monument[] {
   const stone = stoneMaterial();
-  return [createTower, createVault, createGates, createViaduct, createChart].map((create) => create(scene, stone));
+  const monuments = [createTower, createVault, createGates, createViaduct, createChart].map((create) => create(scene, stone));
+  mergeMeshes(scene, stone);
+  return monuments;
 }

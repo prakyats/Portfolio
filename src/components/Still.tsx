@@ -8,7 +8,7 @@ interface StillProps {
 const Still = ({ name, priority = false }: StillProps) => (
   <picture>
     <source media="(max-aspect-ratio: 85/100)" srcSet={`/stills/${name}-tall.webp`} />
-    <img src={`/stills/${name}-wide.webp`} alt="" decoding="async" loading={priority ? "eager" : "lazy"} />
+    <img src={`/stills/${name}-wide.webp`} alt="" decoding={priority ? "sync" : "async"} loading={priority ? "eager" : "lazy"} />
   </picture>
 );
 

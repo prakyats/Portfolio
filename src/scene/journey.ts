@@ -1,26 +1,28 @@
 import * as THREE from "three";
-import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
-import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
-import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { createBoat } from "./boat";
-import { keyframes } from "./keyframes";
+import { createFinish } from "./finish";
+import { keyframes, STILL_SHAPE, STILL_TIME } from "./keyframes";
 import { createLandscape } from "./landscape";
-import { atmosphere, filmShader } from "./materials";
+import { atmosphere } from "./materials";
 import { lerp, smoothstep } from "./math";
 import { createMonuments } from "./monuments";
 
 /** Largest number of pixels drawn per frame, so big high-density screens stay smooth. */
-const MAX_PIXELS = 2_800_000;
-const MIN_PIXEL_RATIO = 0.75;
+const MAX_PIXELS = 2_200_000;
+const MIN_PIXEL_RATIO = 0.7;
+/** Time a frame may take, leaving room within the 16.7 ms of a 60 Hz screen. */
+const TARGET_MS = 11;
 /** Slower than this at the lowest sharpness, and still images are the better experience. */
-const TOO_SLOW_MS = 90;
+const TOO_SLOW_MS = 45;
+/** How quickly the camera catches up with the scroll. Higher is more immediate. */
+const FOLLOW = 9;
 
 export interface JourneyOptions {
   container: HTMLElement;
   /** Where the visitor is on the journey, from 0 to the last stop. */
   getProgress: () => number;
+  /** Skip the speed test and keep the scene running however slow it is. */
+  alwaysOn?: boolean;
   onReady: () => void;
   /** Called when the scene cannot carry on: lost graphics context, or a device that is far too slow. */
   onGiveUp: () => void;
@@ -33,7 +35,7 @@ export interface Journey {
 }
 
 /** One valley, one boat, one night turning into morning. Throws if WebGL is unavailable. */
-export function createJourney({ container, getProgress, onReady, onGiveUp }: JourneyOptions): Journey {
+export function createJourney({ container, getProgress, alwaysOn = false, onReady, onGiveUp }: JourneyOptions): Journey {
   const small = Math.min(window.innerWidth, window.innerHeight) < 600;
 
   const renderer = new THREE.WebGLRenderer({ powerPreference: "high-performance" });
@@ -55,17 +57,11 @@ export function createJourney({ container, getProgress, onReady, onGiveUp }: Jou
   key.shadow.normalBias = 0.12;
   scene.add(ambient, key, key.target);
 
-  const landscape = createLandscape(scene, small ? 512 : 1024);
+  const landscape = createLandscape(scene, small ? 512 : 768);
   const boat = createBoat(scene);
   const monuments = createMonuments(scene);
 
-  const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: small ? 2 : 4 });
-  const composer = new EffectComposer(renderer, target);
-  const film = new ShaderPass(filmShader);
-  composer.addPass(new RenderPass(scene, camera));
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(4, 4), 0.42, 0.7, 0.92));
-  composer.addPass(new OutputPass());
-  composer.addPass(film);
+  const finish = createFinish(renderer, small || window.devicePixelRatio > 1.4 ? 2 : 4);
 
   const cameraPath = new THREE.CatmullRomCurve3(keyframes.map((k) => k.camera), false, "centripetal");
   const lookPath = new THREE.CatmullRomCurve3(keyframes.map((k) => k.lookAt), false, "centripetal");
@@ -81,9 +77,12 @@ export function createJourney({ container, getProgress, onReady, onGiveUp }: Jou
     pixelRatio = Math.min(pixelRatio, Math.sqrt(MAX_PIXELS / (width * height)));
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
-    composer.setPixelRatio(pixelRatio);
-    composer.setSize(width, height);
+    finish.setSize(renderer.domElement.width, renderer.domElement.height);
     camera.aspect = width / height;
+  };
+  const setSharpness = (ratio: number) => {
+    pixelRatio = ratio;
+    resize();
   };
 
   const pointer = { x: 0, y: 0, easedX: 0, easedY: 0 };
@@ -121,42 +120,90 @@ export function createJourney({ container, getProgress, onReady, onGiveUp }: Jou
     return { shift: lerp(a.shift, b.shift, t), boatDistance: lerp(a.boat, b.boat, t) };
   }
 
-  /** `reveal` runs from 1 to 0 as the opening shot settles. */
-  function moveCamera(progress: number, time: number, shift: number, reveal: number) {
+  /** Frames the view as `object-fit: cover` would frame the still image. */
+  function moveCamera(progress: number, time: number, shift: number) {
     const portrait = width / height < 0.85;
-    camera.fov = portrait ? 58 : 42;
+    const still = portrait ? STILL_SHAPE.tall : STILL_SHAPE.wide;
+    const stillAspect = still.width / still.height;
+    const zoom = Math.max(1, width / height / stillAspect);
+    const halfView = Math.tan(THREE.MathUtils.degToRad(portrait ? 29 : 21));
+    camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(halfView / zoom));
+
     cameraPath.getPoint(progress / last, camera.position);
     lookPath.getPoint(progress / last, aim);
     camera.position.x += Math.sin(time * 0.23) * 0.25 + pointer.easedX * 1.1;
-    camera.position.y += Math.sin(time * 0.31) * 0.09 - pointer.easedY * 0.5 + reveal * 7;
-    camera.position.z += reveal * 12;
+    camera.position.y += Math.sin(time * 0.31) * 0.09 - pointer.easedY * 0.5;
     camera.lookAt(aim);
-    if (portrait) camera.setViewOffset(width, height, 0, height * 0.17 * (1 - smoothstep(6, 7, progress)), width, height);
-    else camera.setViewOffset(width, height, -shift * width, 0, width, height);
+    const sideways = portrait ? 0 : -shift * Math.max(width, height * stillAspect);
+    const down = portrait ? 0.17 * (1 - smoothstep(6, 7, progress)) * height * zoom : 0;
+    camera.setViewOffset(width, height, sideways, down, width, height);
     camera.updateProjectionMatrix();
 
     key.target.position.set(aim.x * 0.5, 0, lerp(camera.position.z, aim.z, 0.7));
     key.position.copy(key.target.position).addScaledVector(lightDirection, 130);
   }
 
-  function draw(progress: number, time: number, reveal = 0) {
+  function draw(progress: number, time: number) {
     const { shift, boatDistance } = setMood(progress, time);
     boat.update(boatDistance, progress, time);
     atmosphere.uBoat.value.copy(boat.position);
-    moveCamera(progress, time, shift, reveal);
+    moveCamera(progress, time, shift);
     landscape.update(progress, time, camera);
     for (const monument of monuments) monument.update(progress, time, camera.position.z);
-    film.uniforms.uSeed.value = time % 10;
-    composer.render();
+    finish.render(scene, camera, time);
+  }
+
+  /** Set once the scene should stop drawing by itself. */
+  let halted = false;
+  const nextFrame = () => new Promise(requestAnimationFrame);
+  const onePixel = new Uint8Array(4);
+
+  /** Draws a frame and waits until the graphics card has really finished it. */
+  function timedDraw(progress: number) {
+    const gl = renderer.getContext();
+    const start = performance.now();
+    draw(progress, STILL_TIME);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, onePixel);
+    return performance.now() - start;
+  }
+
+  /**
+   * Everything that could make the scene stutter happens here, while the still
+   * image covers it: loading each stop onto the graphics card, then choosing a
+   * sharpness this device can hold. Returns false if none is smooth enough.
+   */
+  async function warmUp() {
+    await renderer.compileAsync(scene, camera);
+    let slowest = { stop: 0, ms: 0 };
+    for (let stop = 0; stop <= last; stop++) {
+      if (halted) return false;
+      timedDraw(stop); // the first draw includes loading
+      const ms = timedDraw(stop);
+      if (ms > slowest.ms) slowest = { stop, ms };
+      await nextFrame();
+    }
+    if (alwaysOn) return true;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      // The quickest of a few, so one busy moment does not blur the whole visit.
+      let ms = Infinity;
+      for (let i = 0; i < 4; i++) {
+        if (halted) return false;
+        ms = Math.min(ms, timedDraw(slowest.stop));
+        await nextFrame();
+      }
+      if (ms <= TARGET_MS) return true;
+      if (pixelRatio <= MIN_PIXEL_RATIO) return ms <= TOO_SLOW_MS;
+      setSharpness(Math.max(MIN_PIXEL_RATIO, pixelRatio * Math.max(0.5, Math.sqrt(TARGET_MS / ms))));
+    }
+    return true;
   }
 
   let frame = 0;
   let previous = 0;
-  let clock = 8;
-  let progress = getProgress();
-  let opening = progress < 0.3 ? 1 : 0;
+  let clock = STILL_TIME;
+  let progress = 0;
   let averageMs = 16;
-  let measured = 0;
+  let slowFor = 0;
 
   const loop = (now: number) => {
     frame = requestAnimationFrame(loop);
@@ -164,58 +211,68 @@ export function createJourney({ container, getProgress, onReady, onGiveUp }: Jou
     previous = now;
     const dt = Math.min(0.05, elapsed / 1000);
     clock += dt;
-    progress += (getProgress() - progress) * (1 - Math.exp(-dt * 3.6));
+    progress += (getProgress() - progress) * (1 - Math.exp(-dt * FOLLOW));
     pointer.easedX += (pointer.x - pointer.easedX) * (1 - Math.exp(-dt * 2));
     pointer.easedY += (pointer.y - pointer.easedY) * (1 - Math.exp(-dt * 2));
-    opening = Math.max(0, opening - dt / 3.6);
-    draw(progress, clock, opening * opening * opening * (1 - smoothstep(0, 0.6, progress)));
 
-    // Trade sharpness for smoothness on devices that cannot keep up.
-    if (elapsed > 2000) return; // the tab was in the background
-    measured += elapsed;
-    if (measured < 800) return;
-    averageMs = averageMs * 0.9 + elapsed * 0.1;
-    if (averageMs <= 28) return;
-    if (pixelRatio > MIN_PIXEL_RATIO) {
-      pixelRatio = Math.max(MIN_PIXEL_RATIO, pixelRatio * 0.82);
-      averageMs = 16;
-      measured = 0;
-      resize();
-    } else if (averageMs > TOO_SLOW_MS) {
-      cancelAnimationFrame(frame);
-      onGiveUp();
+    // Only a lasting slowdown, such as a hot phone, changes the sharpness. Resizing
+    // clears the canvas, so it comes before the draw and never shows.
+    if (!alwaysOn && elapsed < 1000) {
+      averageMs = averageMs * 0.95 + elapsed * 0.05;
+      slowFor = averageMs > 26 ? slowFor + elapsed : 0;
+      if (slowFor > 2500) {
+        slowFor = 0;
+        if (pixelRatio > MIN_PIXEL_RATIO) setSharpness(Math.max(MIN_PIXEL_RATIO, pixelRatio * 0.8));
+        else if (averageMs > TOO_SLOW_MS * 2) return stop();
+      }
     }
+    draw(progress, clock);
   };
-
-  const onContextLost = (event: Event) => {
-    event.preventDefault();
+  const stop = () => {
     cancelAnimationFrame(frame);
     onGiveUp();
   };
 
+  const onContextLost = (event: Event) => {
+    event.preventDefault();
+    stop();
+  };
+
   resize();
-  const observer = new ResizeObserver(resize);
+  const observer = new ResizeObserver(() => {
+    if (container.clientWidth === width && container.clientHeight === height) return;
+    resize();
+    if (frame) draw(progress, clock);
+  });
   observer.observe(container);
   window.addEventListener("pointermove", onPointerMove, { passive: true });
   renderer.domElement.addEventListener("webglcontextlost", onContextLost);
 
-  let disposed = false;
-  // Compile shaders off the main thread where the browser allows it, then begin.
-  renderer.compileAsync(scene, camera).then(() => {
-    if (disposed) return;
-    previous = performance.now();
-    draw(progress, clock, opening);
-    onReady();
-    frame = requestAnimationFrame(loop);
-  }).catch(onGiveUp);
+  warmUp()
+    .then((smooth) => {
+      if (halted) return;
+      if (!smooth) return onGiveUp();
+      // Open on the still's own frame. The earlier draw lets the bus set off as it did there.
+      progress = getProgress();
+      draw(0, clock);
+      draw(progress, clock - 3);
+      draw(progress, clock);
+      onReady();
+      previous = performance.now();
+      frame = requestAnimationFrame(loop);
+    })
+    .catch(() => {
+      if (!halted) onGiveUp();
+    });
 
   return {
     drawFrame(at, time) {
+      halted = true;
       cancelAnimationFrame(frame);
       draw(at, time);
     },
     dispose() {
-      disposed = true;
+      halted = true;
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener("pointermove", onPointerMove);
@@ -229,8 +286,7 @@ export function createJourney({ container, getProgress, onReady, onGiveUp }: Jou
         }
       });
       landscape.dispose();
-      composer.dispose();
-      target.dispose();
+      finish.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     },
