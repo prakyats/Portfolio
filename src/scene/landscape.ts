@@ -60,6 +60,15 @@ function createWater(scene: THREE.Scene, resolution: number) {
     shader: waterShader,
   });
   Object.assign((water.material as THREE.ShaderMaterial).uniforms, atmosphere);
+  const reflect = water.onBeforeRender;
+  water.onBeforeRender = (...args) => {
+    // The camera is shifted sideways to leave room for text. Left and right swap in the
+    // mirrored view, so the shift must too, or one side of the water has nothing to reflect.
+    const projection = args[2].projectionMatrix.elements;
+    projection[8] *= -1;
+    reflect.apply(water, args);
+    projection[8] *= -1;
+  };
   water.rotation.x = -Math.PI / 2;
   water.position.z = -200;
   scene.add(water);
