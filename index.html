@@ -22,9 +22,11 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Marcellus&display=swap" rel="stylesheet" />
+    <!-- Loaded with the page, so the first screen appears complete and does not shift. -->
+    <link rel="preload" href="/fonts/marcellus.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/stills/start-wide.webp" as="image" media="not all and (max-aspect-ratio: 85/100)" />
+    <link rel="preload" href="/stills/start-tall.webp" as="image" media="(max-aspect-ratio: 85/100)" />
   </head>
   <body>
     <div id="root"></div>

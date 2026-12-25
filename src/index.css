@@ -1,3 +1,15 @@
+@font-face {
+  font-family: "Marcellus";
+  src: url("/fonts/marcellus.woff2") format("woff2");
+  font-display: block;
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  src: url("/fonts/hanken-grotesk.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+
 :root {
   --light: #f7f3ec;
   --night: #101b29;

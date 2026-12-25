@@ -30,6 +30,7 @@ function projectPages(): Plugin {
           .replace(/(<meta (?:name="description"|property="og:description") content=")[^"]*/g, `$1${description}`)
           .replace(/(<meta property="og:title" content=")[^"]*/, `$1${title}`)
           .replace(/(<meta property="og:url" content="|<link rel="canonical" href=")[^"]*/g, `$1${url}`)
+          .replace(/\/stills\/start-/g, `/stills/${project.slug}-`)
           .replace("/social/home.jpg", `/social/${project.slug}.jpg`);
         const directory = path.join(outDir, "project", project.slug);
         mkdirSync(directory, { recursive: true });
