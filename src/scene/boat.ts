@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { glowing, matte } from "./materials";
-import { lerp, riverHeading, riverX, smoothstep } from "./math";
+import { boatHeading, boatX, lerp, smoothstep } from "./math";
 import { addMesh, profile } from "./mesh";
 
 /** An outer and inner skin, swept along the length and pinched at both ends. */
@@ -70,8 +70,8 @@ export function createBoat(scene: THREE.Scene) {
     position: boat.position,
     update(distance: number, progress: number, time: number) {
       const z = distance - 1.2 * Math.sin(time * 0.1);
-      boat.position.set(riverX(z), Math.sin(time * 0.9) * 0.05 - 0.02, z);
-      boat.rotation.set(Math.sin(time * 0.7) * 0.018, riverHeading(z), Math.sin(time * 0.8 + 1) * 0.03);
+      boat.position.set(boatX(z), Math.sin(time * 0.9) * 0.05 - 0.02, z);
+      boat.rotation.set(Math.sin(time * 0.7) * 0.018, boatHeading(z), Math.sin(time * 0.8 + 1) * 0.03);
       const stroke = time * 1.05;
       oar.rotation.set(Math.sin(stroke) * 0.42, 0, 0.62 - Math.max(0, Math.cos(stroke)) * 0.24);
       const flicker = 1 + 0.1 * Math.sin(time * 9) * Math.sin(time * 5.3);

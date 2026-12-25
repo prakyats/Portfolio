@@ -11,6 +11,9 @@ export const createRandom = (seed: number) => () => {
   return seed / 2147483647;
 };
 
-/** The boat's gentle meander: sideways position for a given distance down the valley. */
+/** The river's gentle meander: sideways position for a given distance down the valley. */
 export const riverX = (z: number) => 2.4 * Math.sin(z * 0.03);
-export const riverHeading = (z: number) => Math.atan(2.4 * 0.03 * Math.cos(z * 0.03));
+
+/** The boat follows the river, but steers wide of Money Mentor's columns. */
+export const boatX = (z: number) => riverX(z) - 5 * smoothstep(-330, -343, z) * (1 - smoothstep(-372, -402, z));
+export const boatHeading = (z: number) => Math.atan(boatX(z + 0.5) - boatX(z - 0.5));

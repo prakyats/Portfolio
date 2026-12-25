@@ -196,6 +196,10 @@ function createBus(scene: THREE.Scene) {
   return bus;
 }
 
+/** Where the viaduct's piers stand, and how wide they are at the water. */
+export const PIERS = [-70, -38, -6, 26, 58];
+export const PIER_RADIUS = 2.3;
+
 /** Safar Saathi: a road across the valley, and a bus that is always on its way. */
 function createViaduct(scene: THREE.Scene, stone: THREE.Material): Monument {
   const SEGMENTS = 46;
@@ -221,9 +225,9 @@ function createViaduct(scene: THREE.Scene, stone: THREE.Material): Monument {
     mesh.frustumCulled = false;
     scene.add(mesh);
   }
-  for (const x of [-70, -38, -6, 26, 58]) {
+  for (const x of PIERS) {
     const { y, z } = roadAt(x);
-    addMesh(scene, new THREE.CylinderGeometry(1.25, 2.3, y + 6, 4, 1).rotateY(Math.PI / 4), stone, { at: [x, (y - 6.6) / 2, z] });
+    addMesh(scene, new THREE.CylinderGeometry(1.25, PIER_RADIUS, y + 6, 4, 1).rotateY(Math.PI / 4), stone, { at: [x, (y - 6.6) / 2, z] });
     addMesh(scene, new RoundedBoxGeometry(5, 1.3, 5.4, 2, 0.15), stone, { at: [x, y - 1, z] });
   }
   const post = matte("#2a3036");
@@ -251,22 +255,34 @@ function createViaduct(scene: THREE.Scene, stone: THREE.Material): Monument {
   };
 }
 
+const CHART_TURN = -0.25;
+export const COLUMN_RADIUS = 1.3;
+
+/** Money Mentor's columns, in the chart's own space. */
+const chartGrid = Array.from({ length: 15 * 9 }, (_, n) => {
+  const i = Math.floor(n / 9) - 7;
+  const j = (n % 9) - 4;
+  return { i, j, x: i * 2.36 + (j % 2 ? 1.18 : 0), z: j * 2.04 };
+});
+
+/** The same columns, as positions in the valley. */
+export const chartFootprint = () =>
+  chartGrid.map(({ x, z }) => new THREE.Vector3(x, 0, z).applyEuler(new THREE.Euler(0, CHART_TURN, 0)).add(new THREE.Vector3(CHART.x, 0, CHART.z)));
+
 /** Money Mentor: stone columns that climb like a chart, with the trend line in light. */
 function createChart(scene: THREE.Scene, stone: THREE.Material): Monument {
   const chart = new THREE.Group();
   chart.position.set(CHART.x, 0, CHART.z);
-  chart.rotation.y = -0.25;
+  chart.rotation.y = CHART_TURN;
   scene.add(chart);
 
-  const columns: { x: number; z: number; height: number; onTrend: boolean }[] = [];
-  for (let i = -7; i <= 7; i++)
-    for (let j = -4; j <= 4; j++) {
-      const t = (i + 7) / 14;
-      const falloff = 1 - Math.pow(Math.abs(j) / 5.2, 2);
-      const height = 1.2 + falloff * (2 + 15 * Math.pow(t, 1.6) + 2.6 * Math.sin(i * 1.4)) * (0.82 + 0.3 * random());
-      columns.push({ x: i * 2.36 + (j % 2 ? 1.18 : 0), z: j * 2.04, height: Math.max(0.6, j === 0 ? height * 1.12 : height), onTrend: j === 0 });
-    }
-  const pillars = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.3, 1.3, 1, 6), stone, columns.length);
+  const columns = chartGrid.map(({ i, j, x, z }) => {
+    const t = (i + 7) / 14;
+    const falloff = 1 - Math.pow(Math.abs(j) / 5.2, 2);
+    const height = 1.2 + falloff * (2 + 15 * Math.pow(t, 1.6) + 2.6 * Math.sin(i * 1.4)) * (0.82 + 0.3 * random());
+    return { x, z, height: Math.max(0.6, j === 0 ? height * 1.12 : height), onTrend: j === 0 };
+  });
+  const pillars = new THREE.InstancedMesh(new THREE.CylinderGeometry(COLUMN_RADIUS, COLUMN_RADIUS, 1, 6), stone, columns.length);
   const caps = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.31, 1.31, 0.16, 6), glowing("#ffb45e", 2.2), 15);
   const place = new THREE.Object3D();
   let cap = 0;
