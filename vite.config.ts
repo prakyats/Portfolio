@@ -1,51 +1,61 @@
-import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
-import path from "path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { defineConfig, type Plugin } from "vite";
+import { projects } from "./src/data/projects";
+import { site } from "./src/data/site";
+
+const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 /**
- * Vite build config — performance improvements:
- *
- *  manualChunks: Three.js (~600KB), Framer Motion (~130KB), and React Router
- *  were previously all bundled into one monolithic chunk. This means the browser
- *  had to parse ALL of them before rendering anything.
- *  Now they are split into separate async chunks:
- *    - vendor-react:    react + react-dom (critical, loaded first)
- *    - vendor-router:   react-router-dom (needed for navigation only)
- *    - vendor-motion:   framer-motion (animations, deferred)
- *    - vendor-three:    three.js (WebGL, heaviest — deferred furthest)
- *  The main bundle only contains app code. Three.js and Framer are loaded in
- *  parallel by the browser rather than blocking the critical rendering path.
- *
- *  cssCodeSplit: true  — each async route gets only the CSS it needs.
- *  sourcemap: false    — production builds skip sourcemaps (saves ~2× bundle size).
- *  minify: esbuild     — SWC plugin already uses esbuild for JS; consistent.
- *  target: esnext      — no legacy polyfills for a portfolio site.
+ * Link previews and some search engines do not run JavaScript, so each project
+ * gets its own copy of index.html with the right title, description and image.
  */
-export default defineConfig(({ mode }) => ({
-  server: {
-    host: "::",
-    port: 8080,
-    hmr: { overlay: false },
-  },
-  plugins: [react()],
+function projectPages(): Plugin {
+  let outDir = "dist";
+  return {
+    name: "project-pages",
+    apply: "build",
+    configResolved: (config) => {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      const template = readFileSync(path.join(outDir, "index.html"), "utf8");
+      for (const project of projects) {
+        const title = escapeHtml(`${project.name}, by ${site.name}`);
+        const description = escapeHtml(project.summary);
+        const url = `${site.url}/project/${project.slug}`;
+        const html = template
+          .replace(/<title>.*?<\/title>/, `<title>${title}</title>`)
+          .replace(/(<meta (?:name="description"|property="og:description") content=")[^"]*/g, `$1${description}`)
+          .replace(/(<meta property="og:title" content=")[^"]*/, `$1${title}`)
+          .replace(/(<meta property="og:url" content="|<link rel="canonical" href=")[^"]*/g, `$1${url}`)
+          .replace("/social/home.jpg", `/social/${project.slug}.jpg`);
+        const directory = path.join(outDir, "project", project.slug);
+        mkdirSync(directory, { recursive: true });
+        writeFileSync(path.join(directory, "index.html"), html);
+      }
+      const pages = ["", ...projects.map((project) => `project/${project.slug}`)];
+      writeFileSync(
+        path.join(outDir, "sitemap.xml"),
+        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages
+          .map((page) => `  <url><loc>${site.url}/${page}</loc></url>`)
+          .join("\n")}\n</urlset>\n`,
+      );
+    },
+  };
+}
+
+export default defineConfig({
+  server: { host: "::", port: 8080, hmr: { overlay: false } },
+  plugins: [react(), projectPages()],
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },
     dedupe: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
   },
   build: {
-    target: "esnext",
-    minify: "esbuild",
-    cssCodeSplit: true,
-    sourcemap: false,
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          "vendor-react":  ["react", "react-dom"],
-          "vendor-router": ["react-router-dom"],
-          "vendor-motion": ["framer-motion"],
-          "vendor-three":  ["three"],
-        },
-      },
-    },
+    target: "es2022",
+    // The scene is its own lazy chunk, and three.js makes up nearly all of it.
+    chunkSizeWarningLimit: 700,
   },
-}));
+});
