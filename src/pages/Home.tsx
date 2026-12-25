@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import Backdrop from "../components/Backdrop";
 import ContactForm from "../components/ContactForm";
@@ -25,16 +25,23 @@ const Home = () => {
   const main = useRef<HTMLElement>(null);
   const [current, setCurrent] = useState(0);
 
-  const measure = useCallback(
-    (): Stop[] => Array.from(main.current?.children ?? [], (el) => ({ top: (el as HTMLElement).offsetTop, height: (el as HTMLElement).offsetHeight })),
-    [],
-  );
-  const getProgress = useCallback(() => journeyProgress(window.scrollY, measure()), [measure]);
+  const layout = useRef<Stop[]>([]);
+  const getProgress = useCallback(() => journeyProgress(window.scrollY, layout.current), []);
+
+  // Follow links such as /#contact, instantly when arriving from another page.
+  // This comes before the first measurement, so the right stop is the first one painted.
+  const { hash, key } = useLocation();
+  const arrived = useRef(false);
+  useLayoutEffect(() => {
+    const target = hash && document.getElementById(hash.slice(1));
+    if (target) window.scrollTo({ top: target.offsetTop, behavior: arrived.current ? "auto" : "instant" });
+    arrived.current = true;
+  }, [hash, key]);
 
   // Fade each stop's text and shading with the scroll, outside React for speed.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const update = () => {
-      const all = measure();
+      const all = layout.current;
       const strength = { left: 0, right: 0, top: 0 };
       all.forEach((stop, index) => {
         const section = main.current!.children[index] as HTMLElement;
@@ -49,23 +56,19 @@ const Home = () => {
         document.querySelector<HTMLElement>(`.shade-${shade}`)!.style.opacity = String(opacity);
       setCurrent(journeyProgress(window.scrollY, all, true));
     };
-    update();
+    // Measured only when the size changes, so scrolling never waits for layout.
+    const measure = () => {
+      layout.current = Array.from(main.current!.children as HTMLCollectionOf<HTMLElement>, (el) => ({ top: el.offsetTop, height: el.offsetHeight }));
+      update();
+    };
+    measure();
     window.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
+    window.addEventListener("resize", measure);
     return () => {
       window.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
+      window.removeEventListener("resize", measure);
     };
-  }, [measure]);
-
-  // Follow links such as /#contact, instantly when arriving from another page.
-  const { hash, key } = useLocation();
-  const arrived = useRef(false);
-  useEffect(() => {
-    const target = hash && document.getElementById(hash.slice(1));
-    if (target) window.scrollTo({ top: target.offsetTop, behavior: arrived.current ? "auto" : "instant" });
-    arrived.current = true;
-  }, [hash, key]);
+  }, []);
 
   return (
     <div className="journey">

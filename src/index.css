@@ -116,7 +116,7 @@ h2 { font-size: clamp(46px, 6.6vw, 104px); }
 
 /* ---- the journey ---- */
 
-.backdrop { position: fixed; inset: 0; height: 100vh; height: 100lvh; background: linear-gradient(#16263b, #5b7890 62%, #1a2a3a 63%); }
+.backdrop { position: fixed; inset: 0; height: 100vh; height: 100lvh; background: linear-gradient(#1b2b40, #4a6379 60%, #2b4157); }
 .backdrop-still, .backdrop-scene, .backdrop-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .backdrop-still { opacity: 0; transition: opacity 0.9s; }
 .backdrop-still[data-shown="true"] { opacity: 1; }
@@ -125,12 +125,13 @@ h2 { font-size: clamp(46px, 6.6vw, 104px); }
 .backdrop[data-mode="live"] .backdrop-scene { opacity: 1; }
 
 .shade { position: fixed; inset: 0; opacity: 0; pointer-events: none; }
+.shade, .stop { will-change: opacity; }
 .shade-left { background: linear-gradient(90deg, #0d1b2c99, transparent 64%); }
 .shade-right { background: linear-gradient(-90deg, #0d1b2c99, transparent 64%); }
 .shade-top { background: linear-gradient(#10203499, #10203466 40%, transparent 56%); }
 
 .journey main { position: relative; z-index: 1; }
-.journey section { height: 230vh; }
+.journey section { height: 180vh; }
 .journey section:last-child { height: 100vh; height: 100svh; }
 
 .stop {
