@@ -8,6 +8,3 @@ export const site = {
   github: "https://github.com/prakyats",
   resume: "https://drive.google.com/file/d/1sVaHTtBRtKNGmlivaACbb4m0CN54uQSe/view?usp=drive_link",
 };
-
-/** Where the contact form posts to. Without it, the form is not shown. */
-export const contactEndpoint: string | undefined = import.meta.env?.VITE_CONTACT_ENDPOINT;

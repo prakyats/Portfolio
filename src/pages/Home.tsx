@@ -1,12 +1,11 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import Backdrop from "../components/Backdrop";
-import ContactForm from "../components/ContactForm";
 import CopyEmail from "../components/CopyEmail";
 import SiteNav from "../components/SiteNav";
 import StopsNav from "../components/StopsNav";
 import { projects } from "../data/projects";
-import { contactEndpoint, site } from "../data/site";
+import { site } from "../data/site";
 import { usePageMeta } from "../hooks/usePageMeta";
 import { journeyProgress, Stop, stopOpacity } from "../scene/progress";
 
@@ -132,7 +131,6 @@ const Home = () => {
               {site.email}
             </a>
             <div className="actions">
-              {contactEndpoint && <ContactForm endpoint={contactEndpoint} />}
               <CopyEmail />
               <a href={site.linkedin} target="_blank" rel="noopener noreferrer">
                 LinkedIn
