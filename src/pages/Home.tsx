@@ -1,56 +1,151 @@
-import { motion } from "framer-motion";
-import Hero    from "../components/Hero";
-import About   from "../components/About";
-import Projects from "../components/Projects";
-import Contact  from "../components/Contact";
-import Navbar   from "../components/Navbar";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import Backdrop from "../components/Backdrop";
+import ContactForm from "../components/ContactForm";
+import CopyEmail from "../components/CopyEmail";
+import SiteNav from "../components/SiteNav";
+import StopsNav from "../components/StopsNav";
+import { projects } from "../data/projects";
+import { contactEndpoint, site } from "../data/site";
+import { usePageMeta } from "../hooks/usePageMeta";
+import { journeyProgress, Stop, stopOpacity } from "../scene/progress";
 
-const Home = () => (
-  <main className="relative min-h-screen bg-bg text-foreground overflow-x-hidden">
-    <Navbar />
+/** Projects whose monument stands on the left, leaving room for text on the right. */
+const TEXT_ON_RIGHT = new Set(["group-memory-vault", "safar-saathi"]);
 
-    {/* Background geometry — very subtle, doesn't compete */}
-    <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden" aria-hidden>
-      <motion.div
-        initial={{ opacity: 0 }} animate={{ opacity: 0.045 }}
-        transition={{ duration: 2 }}
-        className="absolute -top-[15%] -right-[8%] w-[50vw] h-[50vw] rounded-full bg-bauhaus-blue"
-      />
-      <motion.div
-        initial={{ opacity: 0 }} animate={{ opacity: 0.03 }}
-        transition={{ duration: 2.5 }}
-        className="absolute top-[45%] -left-[15%] w-[40vw] h-[40vw] bg-bauhaus-red"
-      />
-    </div>
+const credentials = [
+  { figure: "2026", text: "Full-stack developer intern at Pixora Clips since May: MaxOff, the agency’s own site, and a client site for Yamuna Sky City" },
+  { figure: "80+", text: "members led as President of Udbhava, the CSBS cell at DSCE" },
+  { figure: "400+", text: "participants at Phoenix 3.0 and 100+ teams at Bruteforce Hackathon, both of which I organized" },
+  { figure: "8.85", text: "CGPA in Computer Science and Business Systems at DSCE, Bangalore" },
+];
 
-    <div className="relative z-10">
-      <Hero />
-      <About />
-      <Projects />
-      <Contact />
-    </div>
+const Home = () => {
+  usePageMeta(`${site.name}, full-stack developer`);
+  const main = useRef<HTMLElement>(null);
+  const [current, setCurrent] = useState(0);
 
-    <footer className="relative z-10 bg-foreground text-white py-8 px-6 border-t-4 border-black">
-      <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
-        <div className="flex items-center gap-3">
-          <div className="flex gap-1.5">
-            <div className="w-3 h-3 bg-bauhaus-red border-[1.5px] border-white rounded-full" />
-            <div className="w-3 h-3 bg-bauhaus-blue border-[1.5px] border-white" />
-            <div className="w-3 h-3 bg-bauhaus-yellow border-[1.5px] border-white bauhaus-triangle" />
+  const layout = useRef<Stop[]>([]);
+  const getProgress = useCallback(() => journeyProgress(window.scrollY, layout.current), []);
+
+  // Follow links such as /#contact, instantly when arriving from another page.
+  // This comes before the first measurement, so the right stop is the first one painted.
+  const { hash, key } = useLocation();
+  const arrived = useRef(false);
+  useLayoutEffect(() => {
+    const target = hash && document.getElementById(hash.slice(1));
+    if (target) window.scrollTo({ top: target.offsetTop, behavior: arrived.current ? "auto" : "instant" });
+    arrived.current = true;
+  }, [hash, key]);
+
+  // Fade each stop's text and shading with the scroll, outside React for speed.
+  useLayoutEffect(() => {
+    const update = () => {
+      const all = layout.current;
+      const strength = { left: 0, right: 0, top: 0 };
+      all.forEach((stop, index) => {
+        const section = main.current!.children[index] as HTMLElement;
+        const opacity = stopOpacity(window.scrollY, window.innerHeight, stop, index === all.length - 1);
+        const text = section.firstElementChild as HTMLElement;
+        text.style.opacity = String(opacity);
+        text.style.pointerEvents = opacity < 0.1 ? "none" : "";
+        const shade = section.dataset.shade as keyof typeof strength;
+        strength[shade] = Math.max(strength[shade], opacity);
+      });
+      for (const [shade, opacity] of Object.entries(strength))
+        document.querySelector<HTMLElement>(`.shade-${shade}`)!.style.opacity = String(opacity);
+      setCurrent(journeyProgress(window.scrollY, all, true));
+    };
+    // Measured only when the size changes, so scrolling never waits for layout.
+    const measure = () => {
+      layout.current = Array.from(main.current!.children as HTMLCollectionOf<HTMLElement>, (el) => ({ top: el.offsetTop, height: el.offsetHeight }));
+      update();
+    };
+    measure();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", measure);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+
+  return (
+    <div className="journey">
+      <Backdrop getProgress={getProgress} current={current} />
+      <div className="shade shade-left" />
+      <div className="shade shade-right" />
+      <div className="shade shade-top" />
+      <SiteNav />
+      <StopsNav current={current} />
+
+      <main ref={main} id="main">
+        <section id="start" data-shade="left">
+          <div className="stop">
+            <h1>{site.name}</h1>
+            <p className="intro">Full-stack developer in Bangalore. Scroll, and I’ll take you through what I’ve built.</p>
           </div>
-          <span className="font-sans font-black text-sm uppercase tracking-[-0.02em]">Prakyat Shetty</span>
-        </div>
-        <p className="font-sans text-[11px] text-white/40 uppercase tracking-widest">
-          Made with ❤️ by Prakyat Shetty
-        </p>
-        <div className="flex gap-5 font-sans font-bold text-[11px] uppercase tracking-widest text-white/40">
-          <a href="https://github.com/prakyats"       target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">GitHub</a>
-          <a href="https://linkedin.com/in/prakyatshetty"   target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">LinkedIn</a>
-          <a href="mailto:shettyprakyat15@gmail.com"                                             className="hover:text-white transition-colors">Email</a>
-        </div>
-      </div>
-    </footer>
-  </main>
-);
+        </section>
+
+        {projects.map((project) => {
+          const side = TEXT_ON_RIGHT.has(project.slug) ? "right" : "left";
+          return (
+            <section key={project.slug} id={project.slug} data-shade={side}>
+              <div className={`stop stop-${side}`}>
+                <div className="stop-text">
+                  <h2>{project.name}</h2>
+                  <p>{project.line}</p>
+                  <div className="actions">
+                    <Link className="button button-solid" to={`/project/${project.slug}`} aria-label={`Read the story of ${project.name}`}>
+                      Read the story
+                    </Link>
+                    <a href={project.links[0].href} target="_blank" rel="noopener noreferrer">
+                      {project.links[0].label}
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </section>
+          );
+        })}
+
+        <section id="experience" data-shade="left">
+          <div className="stop">
+            <div className="stop-text">
+              <h2>Beyond the code</h2>
+              <dl className="credentials">
+                {credentials.map(({ figure, text }) => (
+                  <div key={figure}>
+                    <dt>{figure}</dt>
+                    <dd>{text}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </div>
+        </section>
+
+        <section id="contact" data-shade="top">
+          <div className="stop stop-top">
+            <h2>Let’s build something</h2>
+            <a className="email" href={`mailto:${site.email}`}>
+              {site.email}
+            </a>
+            <div className="actions">
+              {contactEndpoint && <ContactForm endpoint={contactEndpoint} />}
+              <CopyEmail />
+              <a href={site.linkedin} target="_blank" rel="noopener noreferrer">
+                LinkedIn
+              </a>
+              <a href={site.github} target="_blank" rel="noopener noreferrer">
+                GitHub
+              </a>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+};
 
 export default Home;
