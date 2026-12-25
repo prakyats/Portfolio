@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "stills": "node scripts/render-stills.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",
