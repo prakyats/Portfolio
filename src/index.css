@@ -158,6 +158,7 @@ h2 { font-size: clamp(46px, 6.6vw, 104px); }
 
 .stop-top { justify-content: flex-start; align-items: center; padding-top: 15vh; text-align: center; }
 .stop-top .actions { justify-content: center; margin-top: 30px; }
+.stop .socials { margin-top: 0; }
 .email { margin-top: 26px; font-size: clamp(19px, 2vw, 26px); text-underline-offset: 8px; text-decoration-thickness: 1px; overflow-wrap: anywhere; }
 
 .stops-nav { position: fixed; z-index: 3; right: 10px; top: 50%; display: none; flex-direction: column; transform: translateY(-50%); text-shadow: 0 1px 10px #0b1623; }
@@ -236,6 +237,13 @@ aside li { padding: 7px 0; border-top: 1px solid #17222f26; }
   .shade-left, .shade-right { background: linear-gradient(transparent 42%, #0e1a28d9 74%); }
 }
 
+/* Small screens: the social links rest on the water, clear of the sun. */
+@media (max-width: 760px), (max-height: 560px) {
+  .contact-links { display: contents; }
+  .contact-links > .button { margin-top: 22px; }
+  .stop .socials { margin-top: auto; }
+}
+
 /* Short screens, such as a phone on its side. */
 @media (max-height: 560px) {
   .stop { padding-top: 74px; padding-bottom: 20px; }
@@ -246,7 +254,9 @@ aside li { padding: 7px 0; border-top: 1px solid #17222f26; }
   .credentials div { padding: 4px 0; font-size: 14px; }
   .credentials dt { font-size: 20px; }
   .stop-top { padding-top: 84px; }
-  .email, .stop .actions { margin-top: 12px; }
+  .email, .stop .actions, .contact-links > .button { margin-top: 12px; }
+  .stop .socials { margin-top: auto; }
+  .contact-links > .button { background: #101b29b3; }
 }
 
 @media (prefers-reduced-motion: reduce) {

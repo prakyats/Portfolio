@@ -6,5 +6,6 @@ export const site = {
   email: "shettyprakyat15@gmail.com",
   linkedin: "https://linkedin.com/in/prakyatshetty",
   github: "https://github.com/prakyats",
+  instagram: "https://www.instagram.com/prakyats/",
   resume: "https://drive.google.com/file/d/1sVaHTtBRtKNGmlivaACbb4m0CN54uQSe/view?usp=drive_link",
 };

@@ -130,14 +130,19 @@ const Home = () => {
             <a className="email" href={`mailto:${site.email}`}>
               {site.email}
             </a>
-            <div className="actions">
+            <div className="actions contact-links">
               <CopyEmail />
-              <a href={site.linkedin} target="_blank" rel="noopener noreferrer">
-                LinkedIn
-              </a>
-              <a href={site.github} target="_blank" rel="noopener noreferrer">
-                GitHub
-              </a>
+              <div className="actions socials">
+                <a href={site.linkedin} target="_blank" rel="noopener noreferrer">
+                  LinkedIn
+                </a>
+                <a href={site.github} target="_blank" rel="noopener noreferrer">
+                  GitHub
+                </a>
+                <a href={site.instagram} target="_blank" rel="noopener noreferrer">
+                  Instagram
+                </a>
+              </div>
             </div>
           </div>
         </section>
