@@ -17,7 +17,3 @@ npm run dev
 - `src/scene`: the 3D valley. `keyframes.ts` holds the camera and light for each stop.
 - `src/pages`, `src/components`: the pages themselves.
 - `public/stills`, `public/social`: images rendered from the scene, for devices that cannot run it and for link previews. After changing the scene, render them again with `npm run stills` (needs `npx playwright install chromium` once).
-
-## Contact form
-
-The form appears once `VITE_CONTACT_ENDPOINT` is set to the address of a form service such as [Formspree](https://formspree.io). Set it in Vercel under Settings, Environment Variables, then deploy again. Until then, visitors see the email address and a copy button.
